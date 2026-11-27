@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"sort"
 	"strings"
 )
 
@@ -20,6 +21,8 @@ type Dictionary struct {
 
 type Predicate func(d *Dictionary, key EtymologyKey) []EtymologyKey
 
+type Predicates map[string]Predicate
+
 type EtymologyEntry struct {
 	// TODO: full struct from file
 	sense string
@@ -29,7 +32,8 @@ func (e EtymologyEntry) Sense() string {
 	return e.sense // TODO implement
 }
 
-var etymologies map[string]Predicate = map[string]Predicate{
+// These are demonstration predicates, including a deliberate overlap for frindle.
+var etymologies = Predicates{
 	"InheritedGermanic": func(d *Dictionary, key EtymologyKey) []EtymologyKey {
 		if key.Word == "frindle" {
 			return []EtymologyKey{
@@ -59,12 +63,12 @@ type FullEtymology []Etymology
 
 type Etymology struct {
 	name      string
-	variables []EtymologyKey
+	arguments []EtymologyKey
 }
 
 func (e FullEtymology) String() string {
 	if len(e) == 0 {
-		return "Unknown"
+		return "No matching predicate"
 	}
 	var etymologies []string
 	for _, etymology := range e {
@@ -75,39 +79,44 @@ func (e FullEtymology) String() string {
 
 func (e Etymology) String() string {
 	var words []string
-	for _, etymologyKey := range e.variables {
+	for _, etymologyKey := range e.arguments {
 		words = append(words, etymologyKey.Word)
 	}
 	args := strings.Join(words, ",")
 	return fmt.Sprintf("%s(%v)", e.name, args)
 }
 
-func (d *Dictionary) Etymology(word string) map[string]FullEtymology {
-	ret := make(map[string]FullEtymology)
-	for i := 0; ; i++ {
-		key := EtymologyKey{
-			Word:            word,
-			LangCode:        "eng",
-			EtymologyNumber: i,
+func (d *Dictionary) Lookup(word, langCode string) []EtymologyKey {
+	var keys []EtymologyKey
+	for key := range d.entries {
+		if key.Word == word && key.LangCode == langCode {
+			keys = append(keys, key)
 		}
-		entry, found := d.entries[key]
-		if !found {
-			break
-		}
-		var etymology []Etymology
-		for etymologyName, predicate := range etymologies {
-			variables := predicate(d, key)
-			if variables == nil {
-				continue
-			}
-			etymology = append(etymology, Etymology{
-				name:      etymologyName,
-				variables: variables,
-			})
-		}
-		ret[entry.Sense()] = etymology
 	}
-	return ret
+	sort.Slice(keys, func(i, j int) bool {
+		return keys[i].EtymologyNumber < keys[j].EtymologyNumber
+	})
+	return keys
+}
+
+func (d *Dictionary) Etymology(key EtymologyKey, predicates Predicates) FullEtymology {
+	var result FullEtymology
+	var names []string
+	for name := range predicates {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		arguments := predicates[name](d, key)
+		if arguments == nil {
+			continue
+		}
+		result = append(result, Etymology{
+			name:      name,
+			arguments: arguments,
+		})
+	}
+	return result
 }
 
 func newDictionary(filename string) (*Dictionary, error) {
@@ -115,44 +124,54 @@ func newDictionary(filename string) (*Dictionary, error) {
 		entries: map[EtymologyKey]EtymologyEntry{
 			{
 				Word:     "frindle",
-				LangCode: "eng",
+				LangCode: "en",
 			}: {
 				sense: "from the book",
 			},
 			{
 				Word:     "father",
-				LangCode: "eng",
+				LangCode: "en",
 			}: {
 				sense: "dad",
+			},
+			{
+				Word:            "father",
+				EtymologyNumber: 1,
+				LangCode:        "en",
+			}: {
+				sense: "God",
 			},
 		},
 	}, nil
 }
 
 func main() {
-	// Open the TSV file
-	d, err := newDictionary("etymwn.tsv")
+	// The loader still returns hardcoded entries for now.
+	d, err := newDictionary("data/etymology.jsonl")
 	if err != nil {
 		log.Fatalf("Failed to open file: %s", err)
 	}
 
-	reader := bufio.NewReader(os.Stdin)
+	reader := bufio.NewScanner(os.Stdin)
 	for {
 		fmt.Print("Enter a word: ")
-		in, err := reader.ReadString('\n')
-		if err != nil {
-			log.Fatal(err)
+		if !reader.Scan() {
+			break
 		}
 
-		word := strings.TrimSpace(in)
-		fullEtymologies := d.Etymology(word)
-		if len(fullEtymologies) == 0 {
-			fmt.Printf("Cannot find etymology for %s\n\n", word)
+		word := strings.TrimSpace(reader.Text())
+		keys := d.Lookup(word, "en")
+		if len(keys) == 0 {
+			fmt.Printf("Cannot find entry for %s\n\n", word)
 			continue
 		}
-		for sense, fullEtymology := range fullEtymologies {
-			fmt.Printf("Etymology of %s as in %q is: %s\n", word, sense, fullEtymology)
+		for _, key := range keys {
+			entry := d.entries[key]
+			fmt.Printf("Etymology of %s as in %q is: %s\n", word, entry.Sense(), d.Etymology(key, etymologies))
 		}
 		fmt.Println()
+	}
+	if err := reader.Err(); err != nil {
+		log.Fatal(err)
 	}
 }

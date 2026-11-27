@@ -19,11 +19,17 @@ type Dictionary struct {
 
 type EtymologyEntry struct {
 	// TODO: full struct from file
+	rawEtymologyEntry rawEtymologyEntry
+}
+
+type rawEtymologyEntry struct {
+	// TODO: full struct from file
 	sense string
 }
 
 func (e EtymologyEntry) Sense() string {
-	return e.sense // TODO implement
+	// TODO: pick senses[0].glosses[0]
+	return e.rawEtymologyEntry.sense
 }
 
 type FullEtymology []Etymology
@@ -94,20 +100,26 @@ func New(filename string) (*Dictionary, error) {
 				Word:     "frindle",
 				LangCode: "en",
 			}: {
-				sense: "from the book",
+				rawEtymologyEntry: rawEtymologyEntry{
+					sense: "from the book",
+				},
 			},
 			{
 				Word:     "father",
 				LangCode: "en",
 			}: {
-				sense: "dad",
+				rawEtymologyEntry: rawEtymologyEntry{
+					sense: "dad",
+				},
 			},
 			{
 				Word:            "father",
 				LangCode:        "en",
 				etymologyNumber: 1,
 			}: {
-				sense: "God",
+				rawEtymologyEntry: rawEtymologyEntry{
+					sense: "God",
+				},
 			},
 		},
 		predicates: etymologies,

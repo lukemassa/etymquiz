@@ -11,7 +11,10 @@ import (
 )
 
 func main() {
-	d := dictionary.NewExample()
+	d, err := dictionary.New("data/etymology.jsonl")
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	reader := bufio.NewScanner(os.Stdin)
 	for {

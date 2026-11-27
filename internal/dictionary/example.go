@@ -33,26 +33,26 @@ func NewExample() *Dictionary {
 				Word:     "frindle",
 				LangCode: "en",
 			}: {
-				rawEtymologyEntry: rawEtymologyEntry{
-					sense: "from the book",
-				},
+				rawEntries: []rawEtymologyEntry{{
+					Senses: []rawSense{{Glosses: []string{"from the book"}}},
+				}},
 			},
 			{
 				Word:     "father",
 				LangCode: "en",
 			}: {
-				rawEtymologyEntry: rawEtymologyEntry{
-					sense: "dad",
-				},
+				rawEntries: []rawEtymologyEntry{{
+					Senses: []rawSense{{Glosses: []string{"dad"}}},
+				}},
 			},
 			{
 				Word:            "father",
 				LangCode:        "en",
 				etymologyNumber: 1,
 			}: {
-				rawEtymologyEntry: rawEtymologyEntry{
-					sense: "God",
-				},
+				rawEntries: []rawEtymologyEntry{{
+					Senses: []rawSense{{Glosses: []string{"God"}}},
+				}},
 			},
 		},
 		predicates: examplePredicates,

@@ -30,9 +30,15 @@ func main() {
 		log.Fatal("require 0 <= k <= n")
 	}
 
-	words := sample.NewExample()
+	words, err := sample.New(n, k, "data/english-words-by-freq.txt")
+	if err != nil {
+		log.Fatal(err)
+	}
 
-	d := dictionary.NewExample()
+	d, err := dictionary.New("data/etymology.jsonl")
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	evaluatedEtymologies := 0
 	sampledWords := 0

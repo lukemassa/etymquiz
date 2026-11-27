@@ -1,7 +1,10 @@
 package dictionary
 
 import (
+	"bufio"
+	"encoding/json"
 	"fmt"
+	"os"
 	"sort"
 	"strings"
 )
@@ -18,18 +21,38 @@ type Dictionary struct {
 }
 
 type EtymologyEntry struct {
-	// TODO: full struct from file
-	rawEtymologyEntry rawEtymologyEntry
+	// Keep each source record, including its own senses and template list.
+	rawEntries []rawEtymologyEntry
 }
 
 type rawEtymologyEntry struct {
-	// TODO: full struct from file
-	sense string
+	Word               string        `json:"word"`
+	LangCode           string        `json:"lang_code"`
+	POS                string        `json:"pos"`
+	EtymologyNumber    *json.Number  `json:"etymology_number"`
+	Senses             []rawSense    `json:"senses"`
+	EtymologyTemplates []rawTemplate `json:"etymology_templates"`
+}
+
+type rawSense struct {
+	Glosses []string `json:"glosses"`
+	Tags    []string `json:"tags"`
+}
+
+type rawTemplate struct {
+	Name string            `json:"name"`
+	Args map[string]string `json:"args"`
 }
 
 func (e EtymologyEntry) Sense() string {
-	// TODO: pick senses[0].glosses[0]
-	return e.rawEtymologyEntry.sense
+	for _, raw := range e.rawEntries {
+		for _, sense := range raw.Senses {
+			if len(sense.Glosses) > 0 {
+				return sense.Glosses[0]
+			}
+		}
+	}
+	return ""
 }
 
 type FullEtymology []Etymology
@@ -94,34 +117,54 @@ func (d *Dictionary) Etymology(key EtymologyKey) FullEtymology {
 }
 
 func New(filename string) (*Dictionary, error) {
-	return &Dictionary{
-		entries: map[EtymologyKey]EtymologyEntry{
-			{
-				Word:     "frindle",
-				LangCode: "en",
-			}: {
-				rawEtymologyEntry: rawEtymologyEntry{
-					sense: "from the book",
-				},
-			},
-			{
-				Word:     "father",
-				LangCode: "en",
-			}: {
-				rawEtymologyEntry: rawEtymologyEntry{
-					sense: "dad",
-				},
-			},
-			{
-				Word:            "father",
-				LangCode:        "en",
-				etymologyNumber: 1,
-			}: {
-				rawEtymologyEntry: rawEtymologyEntry{
-					sense: "God",
-				},
-			},
-		},
+	file, err := os.Open(filename)
+	if err != nil {
+		return nil, err
+	}
+	defer file.Close()
+
+	d := &Dictionary{
+		entries:    make(map[EtymologyKey]EtymologyEntry),
 		predicates: etymologies,
-	}, nil
+	}
+	// Source labels identify groups; internal numbers are assigned in file order.
+	type wordKey struct{ word, langCode string }
+	type sourceKey struct {
+		wordKey
+		section string
+	}
+	keys := make(map[sourceKey]EtymologyKey)
+	nextNumber := make(map[wordKey]int)
+	scanner := bufio.NewScanner(file)
+	scanner.Buffer(make([]byte, 64*1024), 16*1024*1024)
+	line := 0
+	for scanner.Scan() {
+		line++
+		var raw rawEtymologyEntry
+		if err := json.Unmarshal(scanner.Bytes(), &raw); err != nil {
+			return nil, fmt.Errorf("%s: line %d: %w", filename, line, err)
+		}
+		if raw.Word == "" || raw.LangCode == "" {
+			return nil, fmt.Errorf("%s: line %d: missing word or lang_code", filename, line)
+		}
+		word := wordKey{raw.Word, raw.LangCode}
+		section := ""
+		if raw.EtymologyNumber != nil {
+			section = raw.EtymologyNumber.String()
+		}
+		source := sourceKey{word, section}
+		key, found := keys[source]
+		if !found {
+			key = EtymologyKey{Word: raw.Word, LangCode: raw.LangCode, etymologyNumber: nextNumber[word]}
+			keys[source] = key
+			nextNumber[word]++
+		}
+		entry := d.entries[key]
+		entry.rawEntries = append(entry.rawEntries, raw)
+		d.entries[key] = entry
+	}
+	if err := scanner.Err(); err != nil {
+		return nil, fmt.Errorf("%s: after line %d: %w", filename, line, err)
+	}
+	return d, nil
 }

@@ -9,7 +9,7 @@ import (
 type EtymologyKey struct {
 	Word            string
 	LangCode        string
-	EtymologyNumber int
+	etymologyNumber int
 }
 
 type Dictionary struct {
@@ -100,12 +100,12 @@ func New(filename string) (*Dictionary, error) {
 			},
 			{
 				Word:            "father",
-				EtymologyNumber: 1,
 				LangCode:        "en",
+				etymologyNumber: 1,
 			}: {
 				sense: "God",
 			},
 		},
-		predicates: Etymologies,
+		predicates: etymologies,
 	}, nil
 }

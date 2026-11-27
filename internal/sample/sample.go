@@ -77,3 +77,21 @@ func New(n, k int, filename string) ([]Word, error) {
 	return words, nil
 
 }
+
+func NewExample() []Word {
+
+	return []Word{
+		{
+			Word:   "frindle",
+			Sample: true,
+		},
+		{
+			Word:   "foobar",
+			Sample: true,
+		},
+		{
+			Word:   "father",
+			Sample: false,
+		},
+	}
+}

@@ -11,11 +11,7 @@ import (
 )
 
 func main() {
-	// The loader still returns hardcoded entries for now.
-	d, err := dictionary.New("data/etymology.jsonl")
-	if err != nil {
-		log.Fatalf("Failed to open file: %s", err)
-	}
+	d := dictionary.NewExample()
 
 	reader := bufio.NewScanner(os.Stdin)
 	for {

@@ -125,3 +125,36 @@ func New(filename string) (*Dictionary, error) {
 		predicates: etymologies,
 	}, nil
 }
+
+func NewExample() (*Dictionary, error) {
+	return &Dictionary{
+		entries: map[EtymologyKey]EtymologyEntry{
+			{
+				Word:     "frindle",
+				LangCode: "en",
+			}: {
+				rawEtymologyEntry: rawEtymologyEntry{
+					sense: "from the book",
+				},
+			},
+			{
+				Word:     "father",
+				LangCode: "en",
+			}: {
+				rawEtymologyEntry: rawEtymologyEntry{
+					sense: "dad",
+				},
+			},
+			{
+				Word:            "father",
+				LangCode:        "en",
+				etymologyNumber: 1,
+			}: {
+				rawEtymologyEntry: rawEtymologyEntry{
+					sense: "God",
+				},
+			},
+		},
+		predicates: examplePredicates,
+	}, nil
+}

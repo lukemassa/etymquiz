@@ -53,7 +53,11 @@ func (e Etymology) String() string {
 	return fmt.Sprintf("%s(%v)", e.name, args)
 }
 
-func (d *Dictionary) Lookup(word, langCode string) map[EtymologyKey]EtymologyEntry {
+func (d *Dictionary) Lookup(word string) map[EtymologyKey]EtymologyEntry {
+	return d.lookup(word, "en")
+}
+
+func (d *Dictionary) lookup(word, langCode string) map[EtymologyKey]EtymologyEntry {
 	entries := make(map[EtymologyKey]EtymologyEntry)
 	for key, entry := range d.entries {
 		if key.Word == word && key.LangCode == langCode {

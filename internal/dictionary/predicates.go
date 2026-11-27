@@ -4,7 +4,7 @@ type Predicate func(d *Dictionary, key EtymologyKey) []EtymologyKey
 
 type Predicates map[string]Predicate
 
-var Etymologies = Predicates{
+var etymologies = Predicates{
 	"InheritedGermanic": func(d *Dictionary, key EtymologyKey) []EtymologyKey {
 		if key.Word == "frindle" {
 			return []EtymologyKey{

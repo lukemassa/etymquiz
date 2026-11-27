@@ -25,7 +25,7 @@ func main() {
 		}
 
 		word := strings.TrimSpace(reader.Text())
-		entries := d.Lookup(word, "en")
+		entries := d.Lookup(word)
 		if len(entries) == 0 {
 			fmt.Printf("Cannot find entry for %s\n\n", word)
 			continue

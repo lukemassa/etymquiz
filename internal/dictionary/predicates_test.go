@@ -231,7 +231,7 @@ func TestRealInheritanceExamples(t *testing.T) {
 		})
 	}
 	// Normalization must not collapse the four unrelated Old English ham groups.
-	if _, ok := resolveInheritedSource(d, source{word: "hām", langCode: "ang"}, "en", nil); ok {
+	if _, ok := (predicateTrace{}).resolveInheritedSource(d, source{word: "hām", langCode: "ang"}, "en", nil); ok {
 		t.Fatal("picked a homonym without evidence")
 	}
 	// Neither source can be selected if their ancestry evidence is identical.
@@ -246,7 +246,7 @@ func TestRealInheritanceExamples(t *testing.T) {
 	for key := range wordKeys {
 		d.entries[key] = first
 	}
-	if _, ok := resolveSource(d, source{word: "word", langCode: "ang"}); ok {
+	if _, ok := (predicateTrace{}).resolveSource(d, source{word: "word", langCode: "ang"}); ok {
 		t.Fatal("picked an ambiguous source")
 	}
 }

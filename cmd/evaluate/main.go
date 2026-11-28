@@ -35,7 +35,7 @@ func main() {
 		log.Fatal(err)
 	}
 
-	d, err := dictionary.NewCached("data/etymology-cache")
+	d, err := dictionary.NewCached("data/etymology.jsonl.cache")
 	if err != nil {
 		log.Fatal(err)
 	}

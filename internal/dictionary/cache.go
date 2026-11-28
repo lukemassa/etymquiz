@@ -4,8 +4,10 @@ import (
 	"bufio"
 	"encoding/gob"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
+	"time"
 )
 
 const cacheVersion = 1
@@ -57,6 +59,7 @@ func (d *Dictionary) SaveCache(filename string) error {
 // NewCached loads a cache made by SaveCache and attaches the current predicates.
 // Rebuild the cache when the source dump or cache format changes.
 func NewCached(filename string) (*Dictionary, error) {
+	start := time.Now()
 	file, err := os.Open(filename)
 	if err != nil {
 		return nil, err
@@ -79,5 +82,6 @@ func NewCached(filename string) (*Dictionary, error) {
 		key := EtymologyKey{record.Word, record.LangCode, record.Number}
 		d.entries[key] = EtymologyEntry{rawEntries: record.Records}
 	}
+	log.Printf("Finished loading cache %s in %s", filename, time.Since(start).Round(time.Millisecond))
 	return d, nil
 }

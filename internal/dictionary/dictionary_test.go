@@ -14,7 +14,7 @@ func TestNew(t *testing.T) {
 {"word":"father","lang_code":"en","pos":"noun","etymology_number":"3","senses":[]}
 {"word":"father","lang_code":"en","etymology_number":null}
 {"word":"father","lang_code":"fr","etymology_number":"1.1"}
-{"word":"frindle","lang_code":"en","etymology_number":null}`
+{"word":"frindle","lang_code":"en","etymology_number":null,"etymology_templates":[{"name":"coin","args":{"1":"en","2":"Andrew Clements"}}]}`
 	if err := os.WriteFile(filename, []byte(input), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -37,8 +37,8 @@ func TestNew(t *testing.T) {
 		t.Fatal("empty senses")
 	}
 	matches := d.Etymology(EtymologyKey{Word: "frindle", LangCode: "en"})
-	if len(matches) != 2 || matches[1].arguments == nil {
-		t.Fatalf("sample predicates: %+v", matches)
+	if len(matches) != 1 || matches[0].name != "Invented" || matches[0].arguments == nil {
+		t.Fatalf("coinage predicate: %+v", matches)
 	}
 }
 

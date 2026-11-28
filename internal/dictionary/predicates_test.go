@@ -138,3 +138,115 @@ func TestLatinViaFrenchAbstains(t *testing.T) {
 		})
 	}
 }
+
+func TestInheritanceDoesNotRequireRepeatedEvidence(t *testing.T) {
+	// The English and Middle English entries already establish the prehistoric
+	// ancestry of "of". The Old English entry describes a same-language change.
+	en := EtymologyKey{Word: "of", LangCode: "en"}
+	enm := EtymologyKey{Word: "of", LangCode: "enm"}
+	ang := EtymologyKey{Word: "of", LangCode: "ang"}
+	relation := func(lang, parent, word string) rawTemplate {
+		return rawTemplate{Name: "inh", Args: map[string]string{"1": lang, "2": parent, "3": word}}
+	}
+	d := &Dictionary{entries: map[EtymologyKey]EtymologyEntry{
+		en: {rawEntries: []rawEtymologyEntry{{EtymologyTemplates: []rawTemplate{
+			relation("en", "enm", "of"), relation("en", "ang", "of"), relation("en", "gem-pro", "*ab"), relation("en", "ine-pro", "*h₂epó"),
+		}}}},
+		enm: {rawEntries: []rawEtymologyEntry{{EtymologyTemplates: []rawTemplate{relation("enm", "ang", "of")}}}},
+		ang: {rawEntries: []rawEtymologyEntry{{EtymologyTemplates: []rawTemplate{
+			{Name: "etymon", Args: map[string]string{"1": "ang", "2": ":from", "3": "ang:æf<id:of>"}},
+		}}}},
+	}, predicates: etymologies}
+	got := inheritedGermanic(d, en)
+	if len(got) != 1 || got[0] != ang {
+		t.Fatalf("got %+v, want %v", got, ang)
+	}
+	// Merely having the Old English entry is insufficient without PIE evidence.
+	d.entries[en].rawEntries[0].EtymologyTemplates = d.entries[en].rawEntries[0].EtymologyTemplates[:3]
+	if got := inheritedGermanic(d, en); got != nil {
+		t.Fatalf("matched without PIE evidence: %+v", got)
+	}
+}
+
+func TestInventedUsesEvidence(t *testing.T) {
+	for _, word := range []string{"frindle", "another-coinage"} {
+		key := EtymologyKey{Word: word, LangCode: "en"}
+		d := &Dictionary{entries: map[EtymologyKey]EtymologyEntry{
+			key: {rawEntries: []rawEtymologyEntry{{EtymologyTemplates: []rawTemplate{{Name: "coin", Args: map[string]string{"1": "en", "2": "a coiner"}}}}}},
+		}}
+		if got := invented(d, key); got == nil || len(got) != 0 {
+			t.Fatalf("%s: %+v", word, got)
+		}
+		d.entries[key] = EtymologyEntry{rawEntries: []rawEtymologyEntry{{}}}
+		if got := invented(d, key); got != nil {
+			t.Fatalf("%s: matched without evidence", word)
+		}
+	}
+}
+
+func TestRealInheritanceExamples(t *testing.T) {
+	d, err := New("testdata/inheritance.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct{ word, section, predicate, ancestor string }{
+		{"home", "", "InheritedGermanic", "ham"},
+		{"word", "1", "InheritedGermanic", "word"},
+		{"father", "", "InheritedGermanic", "fæder"},
+		{"frindle", "", "Invented", ""},
+		// These require other historical assertions, or more evidence, rather than
+		// relaxing the current predicate's requirement for PIE ancestry.
+		{"house", "1", "", ""},
+		{"cheese", "1", "", ""},
+		{"egg", "1", "", ""},
+	} {
+		t.Run(test.word, func(t *testing.T) {
+			found := false
+			for key, entry := range d.Lookup(test.word) {
+				section := ""
+				if number := entry.rawEntries[0].EtymologyNumber; number != nil {
+					section = number.String()
+				}
+				if section != test.section {
+					continue
+				}
+				found = true
+				got := d.Etymology(key)
+				if test.predicate == "" {
+					if len(got) != 0 {
+						t.Fatalf("unexpected assertion: %+v", got)
+					}
+					continue
+				}
+				if len(got) != 1 || got[0].name != test.predicate {
+					t.Fatalf("got %+v", got)
+				}
+				if test.ancestor != "" && (len(got[0].arguments) != 1 || got[0].arguments[0].Word != test.ancestor) {
+					t.Fatalf("arguments: %+v", got[0].arguments)
+				}
+			}
+			if !found {
+				t.Fatal("missing fixture entry")
+			}
+		})
+	}
+	// Normalization must not collapse the four unrelated Old English ham groups.
+	if _, ok := resolveInheritedSource(d, source{word: "hām", langCode: "ang"}, "en", nil); ok {
+		t.Fatal("picked a homonym without evidence")
+	}
+	// Neither source can be selected if their ancestry evidence is identical.
+	wordKeys := d.lookup("word", "ang")
+	var first EtymologyEntry
+	for _, entry := range wordKeys {
+		if len(entry.rawEntries) > 0 {
+			first = entry
+			break
+		}
+	}
+	for key := range wordKeys {
+		d.entries[key] = first
+	}
+	if _, ok := resolveSource(d, source{word: "word", langCode: "ang"}); ok {
+		t.Fatal("picked an ambiguous source")
+	}
+}

@@ -27,6 +27,11 @@ func inheritedGermanic(d *Dictionary, key EtymologyKey) []EtymologyKey {
 	var oldEnglish EtymologyKey
 	haveOldEnglish, haveGermanic, haveIndoEuropean := false, false, false
 	for step := 0; step < 3; step++ {
+		// Once the earlier entries establish the assertion, the Old English
+		// entry need not repeat it in a form that these helpers understand.
+		if key.LangCode == "ang" && haveGermanic && haveIndoEuropean {
+			return []EtymologyKey{key}
+		}
 		templates, ok := recognitionTemplates(d, key)
 		if !ok {
 			return nil
@@ -41,6 +46,15 @@ func inheritedGermanic(d *Dictionary, key EtymologyKey) []EtymologyKey {
 		if _, ok := sourceFor(templates, key.LangCode, "inh", "ine-pro"); ok {
 			haveIndoEuropean = true
 		}
+		// Use an explicitly stated Old English ancestor when this entry already
+		// supplies the rest of the evidence. Intermediate entries need not repeat it.
+		if haveGermanic && haveIndoEuropean && key.LangCode != "ang" {
+			if ancestor, ok := sourceFor(templates, key.LangCode, "inh", "ang"); ok {
+				if ancestorKey, ok := resolveInheritedSource(d, ancestor, key.LangCode, templates); ok {
+					return []EtymologyKey{ancestorKey}
+				}
+			}
+		}
 		if key.LangCode == "ang" {
 			oldEnglish, haveOldEnglish = key, true
 			break
@@ -53,7 +67,7 @@ func inheritedGermanic(d *Dictionary, key EtymologyKey) []EtymologyKey {
 		if !ok {
 			return nil
 		}
-		key, ok = resolveSource(d, next)
+		key, ok = resolveInheritedSource(d, next, key.LangCode, templates)
 		if !ok {
 			return nil
 		}
@@ -315,21 +329,84 @@ func frenchSource(templates []rawTemplate, lang, kind string) (source, bool) {
 }
 
 func resolveSource(d *Dictionary, src source) (EtymologyKey, bool) {
-	var result EtymologyKey
-	found := false
-	for key, entry := range d.lookup(src.word, src.langCode) {
-		if src.id != "" {
-			matches := false
-			for _, raw := range entry.rawEntries {
-				for _, template := range raw.EtymologyTemplates {
-					if (template.Name == "ety" || template.Name == "etymon") && template.Args["1"] == src.langCode && template.Args["id"] == src.id {
-						matches = true
-					}
-				}
-			}
-			if !matches {
+	candidates := sourceCandidates(d, src)
+	if len(candidates) != 1 {
+		return EtymologyKey{}, false
+	}
+	return candidates[0], true
+}
+
+// Wiktionary's Old and Middle English page names omit these editorial marks.
+// This is deliberately language-specific: accents can distinguish other words.
+var englishEntryMarks = strings.NewReplacer(
+	"ā", "a", "ē", "e", "ī", "i", "ō", "o", "ū", "u", "ȳ", "y", "ǣ", "æ",
+	"Ā", "A", "Ē", "E", "Ī", "I", "Ō", "O", "Ū", "U", "Ȳ", "Y", "Ǣ", "Æ",
+	"ċ", "c", "ġ", "g", "Ċ", "C", "Ġ", "G", "\u0304", "", "\u0307", "",
+)
+
+func sourceCandidates(d *Dictionary, src source) []EtymologyKey {
+	word := src.word
+	if src.langCode == "ang" || src.langCode == "enm" {
+		word = englishEntryMarks.Replace(word)
+	}
+	var candidates []EtymologyKey
+	for key, entry := range d.lookup(word, src.langCode) {
+		if src.id != "" && !hasSourceID(entry, src.langCode, src.id) {
+			continue
+		}
+		candidates = append(candidates, key)
+	}
+	return candidates
+}
+
+func hasSourceID(entry EtymologyEntry, lang, id string) bool {
+	for _, raw := range entry.rawEntries {
+		for _, template := range raw.EtymologyTemplates {
+			if template.Args["1"] != lang {
 				continue
 			}
+			if (template.Name == "ety" || template.Name == "etymon") && template.Args["id"] == id {
+				return true
+			}
+			if template.Name == "etymid" && template.Args["2"] == id {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Shared inherited ancestors can disambiguate a source spelling even when its
+// link has no ID. Never pick the first map entry, or compare gloss text.
+func resolveInheritedSource(d *Dictionary, src source, evidenceLang string, evidence []rawTemplate) (EtymologyKey, bool) {
+	candidates := sourceCandidates(d, src)
+	var result EtymologyKey
+	found := false
+	for _, key := range candidates {
+		entry := d.entries[key]
+		if len(entry.rawEntries) == 0 {
+			continue
+		}
+		matches, conflicts := false, false
+		for _, raw := range entry.rawEntries {
+			for _, lang := range []string{"gmw-pro", "gem-pro", "ine-pro"} {
+				expected, ok := sourceFor(evidence, evidenceLang, "inh", lang)
+				if !ok {
+					continue
+				}
+				actual, ok := sourceFor(raw.EtymologyTemplates, src.langCode, "inh", lang)
+				if !ok {
+					continue
+				}
+				if expected.word == actual.word {
+					matches = true
+				} else {
+					conflicts = true
+				}
+			}
+		}
+		if conflicts || (len(candidates) > 1 && !matches) {
+			continue
 		}
 		if found {
 			return EtymologyKey{}, false

@@ -11,7 +11,7 @@ import (
 )
 
 func main() {
-	d, err := dictionary.New("data/etymology.jsonl")
+	d, err := dictionary.NewCached("data/etymology-cache")
 	if err != nil {
 		log.Fatal(err)
 	}
